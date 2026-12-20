@@ -32,6 +32,10 @@ const milestones: Record<string, Event> = {
     choice('schedule','과목마다 공책을 나눈다','첫 주의 준비물을 시간표 옆에 정리했습니다.',{stats:{diligence:2},vitals:{grades:3}}),
     choice('peer','길을 헤매는 학생에게 말을 건다','서준과 나란히 교실을 찾아 들어갔습니다.',{relationship:{id:'jun',affinity:5,trust:3},stats:{social:2}}),
   ],5),
+  lostWallet:fixed('lostWallet','복도에 떨어진 지갑','비어 있는 복도에서 학생증과 현금이 든 지갑을 발견했습니다. 학생증에는 같은 학교 학생의 이름이 적혀 있습니다.','classroom',[
+    choice('return','지갑을 교무실에 맡긴다','주인은 잃어버린 지갑을 찾았다는 소식을 듣고 안도했습니다.',{morality:10,skills:{people:4}}),
+    choice('keep','현금을 챙기고 지갑을 두고 간다','주인은 지갑을 되찾았지만 귀가에 쓰려던 돈은 사라졌습니다.',{morality:-12,vitals:{money:20000}}),
+  ]),
   middleOut:fixed('middleOut','다음 교복을 고르는 날','정든 교복을 옷걸이에 거는 마지막 날입니다. 학교를 옮기면 만나는 사람도 배우는 과목도 달라집니다.','field',[
     choice('keep','즐거웠던 일을 적어 둔다','다음 학교에서도 계속할 일을 한 줄 적었습니다.',{stats:{resilience:3},vitals:{mood:3}}),
     choice('thank','도움을 받았던 사람에게 인사한다','서준이 다음 경기에도 와 달라고 했습니다.',{relationship:{id:'jun',affinity:5,trust:4},skills:{people:3}}),
@@ -43,6 +47,10 @@ const milestones: Record<string, Event> = {
   explore:fixed('explore','빈 진로 카드','희망 직업을 쓰는 카드가 놓여 있습니다. 한 분야를 써 봐도 나중에 선택을 바꿀 수 있습니다.','classroom',[
     ...fieldChoices('aspiration'),choice('undecided','조금 더 탐색한다','새로운 가능성을 적을 자리를 남겨 두었습니다.',{stats:{resilience:2}},'aspiration:none'),
   ],5),
+  festivalAccounts:fixed('festivalAccounts','축제가 끝난 뒤의 정산','반 친구들과 운영한 축제 부스의 정산을 맡았습니다. 친구에게 돌려줘야 할 재료비를 정산표에서 빠뜨렸다는 사실을 발견했습니다.','classroom',[
+    choice('correct','빠진 재료비를 정산표에 넣는다','정산을 다시 하느라 늦었지만, 재료를 사 온 친구는 자기 돈을 돌려받았습니다.',{morality:10,skills:{business:5}}),
+    choice('hide','누락을 모른 척하고 그 몫을 챙긴다','친구는 재료비를 돌려받지 못했고, 다음 행사에는 참여하지 않겠다고 했습니다.',{morality:-13,vitals:{money:30000}}),
+  ]),
   preparation:fixed('preparation','졸업 뒤를 준비하는 법','담임과 남은 학기를 어떻게 보낼지 이야기합니다. 내신과 면접을 보는 전형, 수능 중심 전형, 취업 준비가 안내되어 있습니다.','library',[
     choice('school','학생부와 면접을 준비한다','수업과 탐구 과정의 기록을 모았습니다.',{vitals:{grades:3},skills:{people:3}},'route:school'),
     choice('csat','수능 중심 전형을 준비한다','시험을 대비해 시간 관리와 취약 과목을 점검했습니다.',{skills:{math:4,language:3},vitals:{stress:3}},'route:csat'),
@@ -135,7 +143,7 @@ export function fixedEvent(life: Life, id: string): Event | undefined {
       choice('consider','진학 경로와 지원 기준을 살펴본다','현재 가능한 전공과 준비해 온 활동을 비교했습니다.',{skills:{people:2}}),
       choice('work','채용과 실무 경로를 다시 살펴본다','졸업 뒤 바로 일할 때 필요한 조건을 확인했습니다.',{skills:{business:3}}),
     ],5)
-    case 'collegeGate': return fixed(id,'졸업 뒤 첫 선택','지금 취업할 수도 있고, 자격을 충족한 대학 전공에 진학할 수도 있습니다.','classroom',[
+    case 'collegeGate': return fixed(id,'졸업 뒤 첫 선택','대학 지원 지수 '+Math.round(life.admission ?? 0)+'점. 지금 취업하거나 지원 기준을 충족한 대학 전공에 진학할 수 있습니다.','classroom',[
       ...Object.keys(majors).map(key=>{
         const field = key as Field
         return {...choice(field,majors[field].title+' 진학 · '+majors[field].minimum+'점 이상','합격이 확인된 전공에 등록하기로 했습니다.',{vitals:{mood:4}},'college:'+field),

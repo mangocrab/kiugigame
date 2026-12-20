@@ -4,6 +4,9 @@ import type { Activity, NPC } from '../game/types'
 const school = allStages.slice(1)
 const teens = allStages.slice(2)
 const adults = allStages.slice(4)
+const partTimeStages = allStages.slice(3)
+
+export const isPartTimeWork = (id: string) => id==='work' || id==='dark-work'
 
 export const activities: Activity[] = [
   { id: 'study', title: '공부하기', description: '배운 내용을 복습하고 기초를 다져요.', stages: school, effects: { stats: { intelligence: 2, diligence: 1 }, vitals: { grades: 4, stress: 5 }, skills: { math: 2, language: 2, science: 1 } } },
@@ -14,7 +17,8 @@ export const activities: Activity[] = [
   { id: 'hobby', title: '취미 활동', description: '좋아하는 일을 내 방식으로 해봐요.', stages: allStages, effects: { stats: { creativity: 2.6 }, vitals: { mood: 4, stress: -2 }, skills: { art: 4, craft: 2 } } },
   { id: 'project', title: '개인 프로젝트', description: '작은 결과물을 끝까지 만들어 봐요.', stages: teens, effects: { stats: { intelligence: 1.1, creativity: 1.7, diligence: .8 }, vitals: { stress: 4 }, skills: { code: 4, craft: 2, business: 1 } } },
   { id: 'club', title: '동아리 활동', description: '함께 목표를 정하고 활동해요.', stages: teens, effects: { stats: { social: 1.7, creativity: 1 }, vitals: { mood: 3, stress: 1 }, skills: { people: 2, art: 2, business: 1.5 } } },
-  { id: 'work', title: '아르바이트', description: '일을 배우고 생활비를 마련해요.', stages: allStages.slice(3), effects: { stats: { diligence: 1.9, social: .8 }, vitals: { money: 38000, stress: 5, health: -2 }, skills: { business: 4, craft: 3 } } },
+  { id: 'work', title: '일반 아르바이트', description: '생활비를 벌고 실무를 익혀요. 소지금 +38,000원', stages: partTimeStages, effects: { stats: { diligence: 1.9, social: .8 }, vitals: { money: 38000, stress: 5, health: -2 }, skills: { business: 4, craft: 3 } } },
+  { id: 'dark-work', title: '어둠의 아르바이트', description: '대가가 큰 수상한 일을 맡아요. 소지금 +80,000원 · 도덕성 -8', stages: partTimeStages, effects: { morality: -8, vitals: { money: 80000, stress: 9, health: -4 }, skills: { business: 3 } } },
   { id: 'rest', title: '휴식하기', description: '충분히 쉬고 다음 시기를 준비해요.', stages: allStages, effects: { stats: { resilience: .8 }, vitals: { health: 7, mood: 5, stress: -11 } } },
   { id: 'major', title: '전공 공부', description: '전공 지식을 쌓고 학기 평가를 준비해요.', stages: adults, effects: { stats: { intelligence: 1.8, diligence: 1.2 }, vitals: { grades: 5, stress: 4 }, skills: { research: 2 } } },
   { id: 'research', title: '연구하기', description: '질문을 세우고 근거를 기록해요.', stages: adults, effects: { stats: { intelligence: 1.8, diligence: 1.1 }, vitals: { grades: 2, stress: 5 }, skills: { research: 5, science: 2 } } },

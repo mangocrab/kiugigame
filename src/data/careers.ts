@@ -1,10 +1,12 @@
 import type { Career, Education, Field, Skill, Stat } from '../game/types'
+import { balance } from '../game/config'
 type CareerRow = [string,string,string,Education,Skill?,number?,Stat?,number?,Field?,string?,number?]
 const groups: Record<Field, CareerRow[]> = {
   tech: [
     ['programmer','프로그래머','문제를 한 줄씩 풀어내며, 매일 쓰이는 도구를 만듭니다.','high','code',43,'intelligence',33],
     ['gamedev','게임 개발자','상상 속 규칙을 누구나 만질 수 있는 세계로 옮깁니다.','high','code',55,'creativity',48],
     ['security','정보보안 전문가','서비스를 지키고 이용자가 안전하게 기술을 쓰도록 돕습니다.','college','code',57,'diligence',45,'tech','보안 실무'],
+    ['white-hat','화이트해커','서비스 운영자의 허가를 받아 보안을 점검하고, 발견한 문제를 담당자에게 제보해 개선을 돕습니다.','high','code',54,'intelligence',45,undefined,'윤리 보안 실무'],
     ['engineer','소프트웨어 엔지니어','동료와 함께 오래 쓸 수 있는 시스템을 설계합니다.','college','code',63,'intelligence',52,'tech'],
     ['uxengineer','웹 접근성 전문가','더 많은 사람이 기술의 문을 열 수 있도록 검토하고 설계합니다.','high','code',35,'social',42],
   ],
@@ -41,7 +43,7 @@ const groups: Record<Field, CareerRow[]> = {
     ['marketer','마케터','사람들의 생활을 관찰하고 제품이 닿을 자리를 찾습니다.','high','business',40,'social',41],
   ],
   public: [
-    ['civil','공무원','채용 과정을 거쳐 지역의 일상과 행정을 돌봅니다.','high','language',46,'diligence',53,undefined,'행정 채용'],
+    ['civil','행정 공무원','채용 과정을 거쳐 지역의 일상과 행정을 돌봅니다.','high','language',40,'diligence',47,undefined,'행정 채용'],
     ['diplomat','외교관','선발 과정을 거쳐 다른 언어와 관점 사이에서 합의를 찾습니다.','college','language',66,'social',57,'public','외교 채용'],
     ['firefighter','소방관','체력과 현장 교육을 거쳐 시민들의 위급한 순간을 돕습니다.','high','sports',60,'fitness',61,undefined,'소방 채용'],
     ['socialworker','지역사회 활동가','동네의 사람과 자원을 연결해 생활을 바꿉니다.','high','care',46,'social',41],
@@ -56,8 +58,61 @@ const groups: Record<Field, CareerRow[]> = {
   ],
 }
 const arts: Record<Field,string> = { tech:'tech',science:'science',education:'science',health:'health',art:'art',business:'business',public:'business',practical:'practical' }
-export const careers: Career[] = (Object.keys(groups) as Field[]).flatMap(field => groups[field].map(
-  ([id,title,description,minimum,skill,level,stat,statLevel,major,track,practice]) =>
-  ({ id,title,description,minimum,skill,level,stat,statLevel,major,track,practice,field,art:arts[field] })
-))
+const moralityMinimums: Partial<Record<string, number>> = {
+  elementaryteacher:45,teacher:45,professor:45,doctor:50,nurse:50,pharmacist:45,
+  accountant:45,civil:50,diplomat:50,firefighter:45,security:45,'white-hat':60,careworker:45,socialworker:45,
+  research:40,educator:40,librarian:40,manager:40,broadcaster:40,
+}
+const publicCareers: Career[] = [
+  { id:'soldier',title:'군인',field:'public',art:'business',minimum:'high',
+    description:'군 복무를 직업으로 삼아 동료와 생활합니다. 새로 온 동료가 낯선 생활에 적응하도록 돕습니다.',
+    skill:'sports',level:32,stat:'fitness',statLevel:45,minMorality:45,track:'군 간부 선발' },
+  { id:'paramedic',title:'응급구조사',field:'health',art:'health',minimum:'college',major:'health',
+    description:'구급차에서 만난 환자가 치료받을 곳까지 안전하게 도착하도록 돕습니다.',
+    skill:'care',level:54,stat:'resilience',statLevel:40,minMorality:50,track:'응급구조 자격' },
+  { id:'public-advocate',title:'공익 변호사',field:'public',art:'business',minimum:'graduate',major:'public',
+    description:'도움을 구할 곳을 몰랐던 사람들에게 법률 상담을 제공하고 그들의 이야기를 듣습니다.',
+    skill:'language',level:62,stat:'intelligence',statLevel:52,minMorality:50,track:'법률 전문' },
+  { id:'counselor',title:'청소년 상담사',field:'education',art:'science',minimum:'college',major:'education',
+    description:'학교와 집 어디에서도 털어놓지 못했던 이야기를 들을 자리를 마련합니다.',
+    skill:'people',level:49,stat:'social',statLevel:40,minMorality:45,track:'상담 자격' },
+]
+const lowMoralityCareers = [
+  { id:'hacker',title:'해커',field:'tech',art:'tech',
+    description:'허가 없이 타인의 시스템을 건드리며 살아갑니다. 피해가 드러난 뒤에는 오랫동안 쌓은 평판도 잃었습니다.',
+    skill:'code',level:54,stat:'intelligence',statLevel:45 },
+  { id:'scammer',title:'사기꾼',field:'business',art:'business',
+    description:'거짓말로 신뢰를 얻어 이익을 챙깁니다. 약속을 믿었던 사람들이 손해를 보고, 가까운 사람도 하나둘 떠납니다.',
+    skill:'business',level:38,stat:'social',statLevel:42 },
+  { id:'thief',title:'도둑',field:'practical',art:'practical',
+    description:'남의 것을 빼앗아 살아갑니다. 피해를 본 사람들의 이야기가 들릴수록 예전처럼 잠들기 어려워집니다.' },
+  { id:'master-thief',title:'대도',field:'practical',art:'practical',
+    description:'머리가 좋다는 평판은 오래가지 않았습니다. 큰 사건이 남긴 피해와 끊어진 인연이 이제 일상을 따라다닙니다.',
+    stat:'intelligence',statLevel:65 },
+  { id:'forger',title:'문서 위조범',field:'business',art:'business',
+    description:'거짓 문서로 돈을 받습니다. 그 문서를 믿었다가 피해를 본 사람들 때문에 일상도 흔들리기 시작합니다.',
+    skill:'language',level:40,stat:'intelligence',statLevel:48 },
+  { id:'rumor-broker',title:'소문 장사꾼',field:'art',art:'art',
+    description:'확인되지 않은 이야기를 팔아 생계를 잇습니다. 동네에서는 당신에게 뭔가를 털어놓기 전에 한 번 더 망설입니다.',
+    skill:'people',level:37,stat:'social',statLevel:39 },
+  { id:'informant', title:'뒷골목 정보상', field:'practical', art:'practical',
+    description:'남의 비밀이 거래되는 골목에서 일합니다. 당신을 찾아오는 사람은 늘었지만 속마음을 털어놓는 친구는 드물어졌습니다.',
+    skill:'people', level:35 },
+  { id:'blackmarket-broker', title:'암시장 중개인', field:'business', art:'business',
+    description:'출처를 묻지 않는 거래를 중개합니다. 장부에 이익이 쌓일수록 당신을 믿고 거래할 사람은 줄어듭니다.',
+    skill:'business', level:35 },
+  { id:'gossip-columnist', title:'가십 칼럼니스트', field:'art', art:'art',
+    description:'남의 사생활을 가십 칼럼에 싣습니다. 글을 찾는 사람은 많지만 글에 실린 사람은 오래 상처를 안고 갑니다.',
+    skill:'language', level:35 },
+] satisfies Omit<Career,'minimum'>[]
+
+export const careers: Career[] = [
+  ...(Object.keys(groups) as Field[]).flatMap(field => groups[field].map(
+    ([id,title,description,minimum,skill,level,stat,statLevel,major,track,practice]) =>
+    ({ id,title,description,minimum,skill,level,stat,statLevel,major,track,practice,field,art:arts[field],
+      minMorality:id==='exploring'?undefined:moralityMinimums[id] ?? balance.lowMorality+1 })
+  )),
+  ...publicCareers,
+  ...lowMoralityCareers.map((career): Career => ({ ...career,minimum:'high',maxMorality:balance.lowMorality })),
+]
 export const careerById = (id: string) => careers.find(item => item.id === id)

@@ -3,6 +3,7 @@ import { Picture } from '../components/Art'
 import { SectionHead } from '../components/ui'
 import { activities } from '../data/activities'
 import { portraitArt } from '../data/art'
+import { startingMorality } from '../data/traits'
 import { fieldNames, rarityNames, stages, statNames } from '../game/config'
 import type { Gender, Stat, Trait } from '../game/types'
 
@@ -24,12 +25,14 @@ export function TraitSelection({selected,cards,pick,back}:{selected:Trait[];card
   return <section className="lu-setup">
     <SectionHead title="타고난 작은 가능성" sub="세 가지 특성 중 하나를 고르세요. 같은 희귀도를 여러 번 선택할 수 있어요."/>
     <div className="lu-rounds" role="img" aria-label={`특성 선택 ${selected.length+1} / 3`}>{[0,1,2].map(index=><span key={index} className={index<=selected.length?'lu-active':''}/>)}</div>
+    <p className="lu-setup-note" aria-live="polite">선택한 특성 기준 시작 도덕성 {startingMorality(selected)}점</p>
     <div className="lu-trait-grid">{cards.map(trait=>{
       const Icon = icons[trait.rarity]
       const boosted = activities.filter(activity=>trait.activityRates[activity.id]!==undefined)
       return <article key={trait.id} className={'lu-trait lu-rarity-'+trait.rarity}>
         <div className="lu-trait-icon"><Icon size={26}/></div><div className="lu-rarity-label">{rarityNames[trait.rarity]}</div><h2>{trait.title}</h2><p>{trait.description}</p>
         <ul>
+          {trait.initialMorality!==undefined && <li>시작 도덕성 {trait.initialMorality>0?'+':''}{trait.initialMorality}점</li>}
           {Object.entries(trait.initial).map(([key,value])=><li key={key}>{statNames[key as Stat]} +{value}</li>)}
           {boosted.map(activity=><li key={activity.id}>
             {activity.title} 능력·숙련 성장 +{Math.round(trait.activityRates[activity.id]!*100)}%

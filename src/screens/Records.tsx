@@ -71,7 +71,7 @@ export function RunStory({base,run,back,newGame,returnHome}:{base:string;run:Run
     <div className="lu-ending-grid">
       <div className="lu-panel lu-record-box"><h2><BriefcaseBusiness size={19}/> 마지막 모습</h2>
         <p>{run.gender==='male'?'남성 주인공':'여성 주인공'} · {run.age}세</p>
-        <p>{educationNames[run.education]}{run.major?' · '+majors[run.major].title:''}</p><StatGrid stats={run.stats}/>
+        <p>{educationNames[run.education]}{run.major?' · '+majors[run.major].title:''}</p><StatGrid stats={run.stats} morality={run.morality}/>
       </div>
       <div className="lu-panel lu-record-box"><h2><Heart size={19}/> 함께한 사람들</h2>
         {bonds.slice(0,5).map(({npc,bond})=><div className="lu-ending-bond" key={npc.id}><b>{npc.name}</b><span>친밀도 {bond.affinity} · 신뢰 {bond.trust}</span></div>)}

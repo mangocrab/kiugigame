@@ -1,10 +1,12 @@
-import { activities, npcs } from '../data/activities'
+import { activities, isPartTimeWork, npcs } from '../data/activities'
 import { careers } from '../data/careers'
 import { eventCatalog, randomEvents } from '../data/events'
 import { fixedEvent } from '../data/events/fixed'
+import { schoolInvitations } from '../data/events/schoolInvitations'
+import { romanceIds, romanceWith, sideEvent } from '../data/events/sideEvents'
 import { meetCareer } from './qualifications'
-import { opening, scheduled } from './schedule'
-import { acquiredById, acquiredTraits, traitById, traits } from '../data/traits'
+import { monthsToAdvance, opening, scheduled } from './schedule'
+import { acquiredById, acquiredTraits, moralityTraits, startingMorality, traitById, traits } from '../data/traits'
 import { balance, calendar, majors, skillNames, stages, statNames, vitalNames } from './config'
 import type { Category, Changes, Event, Gender, Life, Outcome, Rarity, Stage } from './types'
 
@@ -16,23 +18,29 @@ const skillKeys = Object.keys(skillNames) as (keyof typeof skillNames)[]
 
 export function drawTraits(selected: string[], rng = Math.random) {
   const rarities: Rarity[] = ['common','rare','legendary']
-  return rarities.map(rarity => {
+  const cards = rarities.map(rarity => {
     const pool = traits.filter(item => item.rarity === rarity && !selected.includes(item.id))
     return pool[Math.min(pool.length-1,Math.floor(rng()*pool.length))]
   })
+  if (!selected.length && cards.every(card=>card.initialMorality===undefined)) {
+    const card = moralityTraits[Math.min(moralityTraits.length-1,Math.floor(rng()*moralityTraits.length))]
+    cards[rarities.indexOf(card.rarity)] = card
+  }
+  return cards
 }
 
 export function startLife(gender: Gender, innate: string[], number: number, seed = Math.floor(Math.random()*0xffffffff), date = new Date().toISOString()): Life {
-  if (innate.length !== 3 || new Set(innate).size !== 3 || innate.some(id=>!traitById(id))) throw new Error('서로 다른 선천적 특성 세 개가 필요합니다.')
+  const selected = innate.map(traitById)
+  if (innate.length !== 3 || new Set(innate).size !== 3 || !selected.every(trait=>trait!==undefined)) throw new Error('서로 다른 선천적 특성 세 개가 필요합니다.')
   const life: Life = {
     id:date+'-'+number+'-'+seed, number, gender, born:date, seed:seed>>>0 || 1,
-    stage:'early', tick:0, total:0, stats:dictionary(statKeys,16), skills:dictionary(skillKeys,0),
+    stage:'early', tick:0, total:0, stats:dictionary(statKeys,16), skills:dictionary(skillKeys,0), morality:startingMorality(selected),
     vitals:{health:76,mood:66,stress:10,money:0,grades:20}, innate:[...innate], acquired:[], counts:{},
     relationships:Object.fromEntries(npcs.map(npc=>[npc.id,{ affinity:npc.affinity,trust:npc.trust,interactions:[] }])),
     flags:[], log:[], seen:{}, queue:opening('early').map(id=>({id})),
     newAchievements:[],education:null,gpa:0,credits:0,research:0,terms:0,final:false,
   }
-  for (const id of innate) apply(life,{stats:traitById(id)?.initial})
+  for (const trait of selected) apply(life,{stats:trait.initial})
   return life
 }
 
@@ -61,6 +69,12 @@ function apply(life: Life, effects: Changes = {}, scale = 1, source = '', catego
     ...applyValues(effects.vitals,life.vitals,vitalNames,key=>key==='money'?balance.moneyMax:100,false),
     ...applyValues(effects.skills,life.skills,skillNames,()=>balance.skillMax),
   ]
+  if (effects.morality) {
+    const before = life.morality
+    life.morality = clamp(before + effects.morality, 0, balance.moralityMax)
+    const delta = life.morality - before
+    if (delta) changes.push('도덕성 '+(delta>0?'+':'')+delta)
+  }
   for (const relationship of [effects.relationship ?? []].flat()) {
     const {id,affinity,trust} = relationship
     const npc = npcs.find(person=>person.id===id)
@@ -88,7 +102,12 @@ function apply(life: Life, effects: Changes = {}, scale = 1, source = '', catego
 export function availableActivities(life: Life) { return activities.filter(activity=>activity.stages.includes(life.stage)) }
 export function currentEvent(life: Life) {
   const id = life.queue[0]?.id
-  return id ? eventCatalog.get(id) ?? fixedEvent(life,id) : undefined
+  return id ? eventCatalog.get(id) ?? fixedEvent(life,id) ?? sideEvent(life,id) : undefined
+}
+
+export function openSideEvent(life: Life,id: string): Life {
+  if (life.queue.length || life.summary || life.outcome || !sideEvent(life,id)) return life
+  return {...life,queue:[{id}]}
 }
 
 export function eligibleEvent(life: Life,event: Event) {
@@ -143,7 +162,7 @@ function finishStage(life: Life) {
 
 function prepareFinal(life: Life) {
   if (fixedEvent(life,'professional')) append(life,['professional'])
-  append(life,['final'])
+  life.final = true
 }
 
 function updateAdmission(life: Life) {
@@ -164,13 +183,15 @@ function activityScale(life: Life, id: string) {
     const trait = traitById(key)
     return sum+(trait?.activityRates[id] ?? 0)
   },0)
-  return (1+innate+life.stats.diligence*.0025) * Math.max(.38,1/(1+uses*.045)) *
+  const growth = {early:1,elementary:1.85,middle:1.75,high:2,college:1.75,graduate:1.75}[life.stage]
+  return growth * (1+innate+life.stats.diligence*.0025) * Math.max(.38,1/(1+uses*.045)) *
     Math.max(.56,1-life.vitals.stress*.0035-(100-life.vitals.health)*.0018)
 }
 
 export function advance(life: Life, ids: string[]): Life {
   if (life.queue.length || life.outcome || life.summary || life.final || life.tick>=stages[life.stage].months) return life
   if (new Set(ids).size!==ids.length || ids.length===0 || ids.length>stages[life.stage].slots) return life
+  if (ids.filter(isPartTimeWork).length>1) return life
   const picked = ids.map(id=>availableActivities(life).find(activity=>activity.id===id))
   if (picked.some(item=>!item)) return life
   const next = structuredClone(life)
@@ -183,7 +204,7 @@ export function advance(life: Life, ids: string[]): Life {
     if (id==='friends' || id==='club') {
       const friend: Partial<Record<Stage,string>> = {elementary:'yujin',middle:'jun',high:'hayun',college:'mina',graduate:'sol'}
       const contact = friend[next.stage]
-      if (contact) current.relationship = { id:contact,affinity:id==='friends'?4:2,trust:id==='friends'?3:2 }
+      if (contact) current.relationship = { id:contact,affinity:id==='friends'?6:3,trust:id==='friends'?5:2 }
     }
     if ((id==='research' || id==='major') && next.major) {
       const subject = majors[(id==='research' ? next.researchField : undefined) ?? next.major].skill
@@ -198,7 +219,7 @@ export function advance(life: Life, ids: string[]): Life {
       },0)
       current.skills[key] = (current.skills[key] ?? 0)*(1+rate)
     }
-    changes.push(...apply(next,current,scale,title,id==='friends'?'관계':id==='work'?'경제':'일상'))
+    changes.push(...apply(next,current,scale,title,id==='friends'?'관계':isPartTimeWork(id)?'경제':'일상'))
     next.counts[id] = (next.counts[id] ?? 0)+1
     for (const trait of acquiredTraits) {
       if (trait.activity!==id || next.counts[id]<trait.count || next.acquired.includes(trait.id)) continue
@@ -209,14 +230,19 @@ export function advance(life: Life, ids: string[]): Life {
   }
   if (next.vitals.stress>=70) changes.push(...apply(next,{vitals:{health:-3,mood:-2}}))
   if (next.vitals.money===0 && next.stage==='early') changes.push(...apply(next,{vitals:{money:5000}}))
-  const step = Math.min(stages[next.stage].step,stages[next.stage].months-next.tick)
+  const step = monthsToAdvance(next)
   next.tick += step
   next.total += step
+  if (next.tick%12===0 && next.stage==='college') {
+    // Preserve prior semester evaluations when resuming a save from the old schedule.
+    const terms = next.tick/6-next.terms
+    if (terms>0) changes.push(...applyAction(next,'term:review:'+terms),...applyAction(next,'credits:'+2*terms))
+  }
+  if (next.tick%12===0 && next.stage==='graduate') changes.push(...applyAction(next,'research:9'))
   const fixed = scheduled(next)
-  if (fixed.includes('admission')) updateAdmission(next)
   if (fixed.includes('collegeGate')) updateAdmission(next)
   append(next,fixed)
-  if (next.tick<stages[next.stage].months) {
+  if ((next.stage==='early' || !fixed.length) && next.tick<stages[next.stage].months) {
     const random = drawEvent(next)
     if (random) append(next,[random.id])
   }
@@ -235,7 +261,7 @@ export function acknowledge(life: Life): Life {
 
 function applyAction(life: Life, action: string | undefined): string[] {
   if (!action) return []
-  const [verb,value] = action.split(':')
+  const [verb,value,quantity] = action.split(':')
   if (verb==='aspiration') life.aspiration = value==='none' ? undefined : value as Life['aspiration']
   if (verb==='major') life.major = value as Life['major']
   if (verb==='researchField') life.researchField = value as Life['researchField']
@@ -257,12 +283,13 @@ function applyAction(life: Life, action: string | undefined): string[] {
   if (verb==='term') {
     const gpa = round(clamp(1.25+life.vitals.grades*.024+(life.major ? life.skills[majors[life.major].skill]*.012 : 0)+
       life.stats.diligence*.006-life.vitals.stress*.009+(value==='review'?.15:.035),0,4.5))
-    life.gpa = Number(((life.gpa*life.terms+gpa)/(life.terms+1)).toFixed(2))
-    life.terms++
-    const credits = gpa>=2 ? 12 : 9
+    const terms = Number(quantity ?? 1)
+    life.gpa = Number(((life.gpa*life.terms+gpa*terms)/(life.terms+terms)).toFixed(2))
+    life.terms += terms
+    const credits = (gpa>=2 ? 12 : 9)*terms
     life.credits += credits
     updateGradAdmission(life)
-    return ['이번 학기 평점 '+gpa.toFixed(2)+' / 4.50','이수 학점 +'+credits]
+    return [(terms>1?'올해':'이번 학기')+' 평점 '+gpa.toFixed(2)+' / 4.50','이수 학점 +'+credits]
   }
   if (verb==='credits') { life.credits += Number(value); return ['이수 학점 +'+value] }
   if (verb==='research') { life.research += Number(value); return ['연구 진행도 +'+value] }
@@ -283,6 +310,18 @@ function applyAction(life: Life, action: string | undefined): string[] {
     life.aspiration = careers.find(career=>career.id===value)?.field ?? life.aspiration
     if (!life.flags.includes('qualification-time:'+value)) life.flags.push('qualification-time:'+value)
   }
+  if (verb==='spend') life.counts.spending = (life.counts.spending ?? 0)+1
+  if (verb==='partner') {
+    if (value==='none') {
+      delete life.partner
+      return ['연애 관계를 마무리했어요.']
+    }
+    const partner = romanceIds.find(id=>id===value)
+    if (partner) {
+      life.partner = partner
+      return [romanceWith(partner)+' 연애를 시작했어요.']
+    }
+  }
   if (verb==='final') life.final = true
   return []
 }
@@ -293,6 +332,7 @@ export function choose(life: Life, eventId: string, choiceId: string): Life {
   if (!event || event.id!==eventId) return life
   const choice = event.choices.find(item=>item.id===choiceId)
   if (!choice || (choice.when && !choice.when(life))) return life
+  if (choice.action==='cancel') return {...life,queue:life.queue.slice(1)}
   const next = structuredClone(life)
   next.queue.shift()
   next.seen[event.id] = (next.seen[event.id] ?? 0)+1
@@ -304,6 +344,9 @@ export function choose(life: Life, eventId: string, choiceId: string): Life {
   next.outcome = outcome
   next.log.push({ id:event.id, stage:next.stage,tick:next.total,age,period:label,title:event.title,choice:choice.label,
     result:choice.result,category:event.category,important:event.importance>=3,record:event.record })
+  if (event.id==='middleIn') {
+    append(next,schoolInvitations.filter(invitation=>eligibleEvent(life,invitation)).map(invitation=>invitation.id))
+  }
   if (choice.effects?.follows) {
     const follow = eventCatalog.get(choice.effects.follows)
     if (follow && eligibleEvent(next,follow)) next.queue.unshift({id:follow.id})
@@ -321,12 +364,12 @@ export function careerOptions(life: Life) {
     const record = (eventsMatch[career.id] ?? []).filter(flag=>life.flags.includes(flag)).length
     const score = skill*.52+stat*.22+traitsMatch*2.5+record*6+ (life.aspiration===career.field?13:0)+
       (life.major===career.field?6:0)+(life.researchField===career.field?3:0)+(life.flags.includes('qualified:'+career.id)?14:0)
-    return { ...career, score:career.skill?score:-1 }
+    return { ...career, score:career.skill||career.stat?score:career.maxMorality!==undefined?0:-1 }
   }).sort((a,b)=>b.score-a.score)
 }
 
 export function endingAge(life: Life, id: string) {
-  const credentialYears: Record<string,number> = {doctor:5,pharmacist:2,professor:4,elementaryteacher:1,teacher:1,nurse:1,accountant:1,diplomat:1,firefighter:1}
+  const credentialYears: Record<string,number> = {doctor:5,pharmacist:2,professor:4,elementaryteacher:1,teacher:1,nurse:1,accountant:1,diplomat:1,firefighter:1,'public-advocate':3}
   const extension = life.flags.includes('qualification-time:'+id) ? credentialYears[id] ?? 0 : 0
   return calendar(life).age+extension
 }

@@ -12,6 +12,7 @@ function effects(source: string): Changes {
     if (id in stats) (result.stats ??= {})[stats[id]] = value
     else if (id in vitals) (result.vitals ??= {})[vitals[id]] = value
     else if (id in skills) (result.skills ??= {})[skills[id]] = value
+    else if (id==='morality') result.morality = value
     else if (id.startsWith('@')) result.relationship = [...[result.relationship ?? []].flat(), { id:id.slice(1), affinity:value, trust:Number(trust) }]
     else if (id.startsWith('#')) result.flag = id.slice(1)
     else if (id.startsWith('+')) result.trait = id.slice(1)
@@ -81,7 +82,9 @@ const elementary: Row[] = [
 ]
 const middle: Row[] = [
   ['group-chat','채팅방의 침묵','관계','classroom','단체 채팅방에 서준의 실수를 편집한 영상이 올라왔습니다. 읽은 사람 수만 올라갑니다.',
-    ['삭제를 부탁하고 서준에게 연락한다','영상은 내려갔고 서준은 사실 조금 무서웠다고 말했습니다.','@jun:8:10 r:3 care:3'],['먼저 담임에게 상황을 알린다','더 퍼지기 전에 도움을 받을 수 있었습니다.','@teacher:5:6 r:2']],
+    ['삭제를 부탁하고 서준에게 연락한다','영상은 내려갔고 서준은 사실 조금 무서웠다고 말했습니다.','@jun:8:10 r:3 care:3 morality:5'],
+    ['먼저 담임에게 상황을 알린다','더 퍼지기 전에 도움을 받을 수 있었습니다.','@teacher:5:6 r:2 morality:5'],
+    ['다른 모둠 채팅방에도 영상을 보낸다','잠깐 웃음이 오갔지만, 서준은 당신과 말을 섞지 않았습니다.','m:4 @jun:-8:-10 morality:-8']],
   ['robot','직진하지 않는 로봇','학교','lab','동아리 로봇이 검은 선을 잘 따라가다가 매번 같은 곳에서 벗어납니다.',
     ['센서 값을 표로 적는다','창문에서 들어온 반사광이 원인임을 찾았습니다.','code:6 sci:4 d:1'],['코스를 조정해 주행을 먼저 완성한다','시연은 성공했고 다음 주에 원인을 다시 보기로 했습니다.','craft:5 team:3']],
   ['interval','달리기의 두 번째 바퀴','성장','field','달리기 기록은 좋아졌지만 중간 바퀴에서 숨이 크게 차오릅니다.',

@@ -2,11 +2,11 @@ import type { Field, Skill, Stage, Stat, Vitals } from './types'
 
 export const stages: Record<Stage, { label: string; chapter: number; months: number; step: number; slots: number; age: number }> = {
   early: { label: '유아기', chapter: 1, months: 84, step: 6, slots: 2, age: 0 },
-  elementary: { label: '초등학교', chapter: 2, months: 72, step: 6, slots: 3, age: 7 },
-  middle: { label: '중학교', chapter: 3, months: 36, step: 6, slots: 3, age: 13 },
-  high: { label: '고등학교', chapter: 4, months: 36, step: 1, slots: 3, age: 16 },
-  college: { label: '대학교', chapter: 5, months: 48, step: 6, slots: 3, age: 19 },
-  graduate: { label: '대학원', chapter: 6, months: 24, step: 6, slots: 3, age: 23 },
+  elementary: { label: '초등학교', chapter: 2, months: 72, step: 12, slots: 3, age: 7 },
+  middle: { label: '중학교', chapter: 3, months: 36, step: 12, slots: 3, age: 13 },
+  high: { label: '고등학교', chapter: 4, months: 36, step: 3, slots: 3, age: 16 },
+  college: { label: '대학교', chapter: 5, months: 48, step: 12, slots: 3, age: 19 },
+  graduate: { label: '대학원', chapter: 6, months: 24, step: 12, slots: 3, age: 23 },
 }
 export const statNames: Record<Stat, string> = {
   intelligence: '지능', social: '사회성', fitness: '체력', creativity: '창의성',
@@ -33,6 +33,7 @@ export const majors: Record<Field, { title: string; skill: Skill; track: string;
 }
 export const balance = {
   statMax: 100, skillMax: 100, moneyMax: 10000000, randomChance: .34, specialChance: .047,
+  moralityStart: 50, moralityMax: 100, lowMorality: 30,
   graduateAdmission: 46, collegeMin: 32, creditMinimum: 104, thesisMinimum: 40,
 }
 export const stageYear = (life: { stage: Stage; tick: number }) => Math.min(Math.ceil(stages[life.stage].months / 12), 1 + Math.floor(life.tick / 12))

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { artSource, endingArt, eventArt, portraitArt, sceneArt } from '../data/art'
 import { careerEndingArt } from '../data/endingArt'
 import type { ImagePanel } from '../data/endingArt'
@@ -14,7 +15,9 @@ export function Picture({base,path,fallback,alt='',className='',scene='classroom
   const picture = source && <img src={artSource(base,source)} alt={alt} loading={loading} onError={()=>setFailed(previous=>[...previous,source])}
     style={crop && {width:100/crop.width+'%', height:100/crop.height+'%', left:-100*crop.left/crop.width+'%', top:-100*crop.top/crop.height+'%'}}/>
   return <div className={'lu-picture lu-scene-'+scene+' '+className}>
-    {picture ? crop ? <div className="lu-picture-crop" style={{aspectRatio:crop.aspectRatio}}>{picture}</div> : picture
+    {picture ? crop ? <div className="lu-picture-crop" style={{aspectRatio:crop.aspectRatio,
+      '--lu-thumbnail-position':crop.thumbnailPosition===undefined?undefined:crop.thumbnailPosition+'%',
+    } as CSSProperties}>{picture}</div> : picture
       : <div className="lu-fallback" role={alt?'img':undefined} aria-label={alt||undefined}><i/><b/><span/></div>}
   </div>
 }

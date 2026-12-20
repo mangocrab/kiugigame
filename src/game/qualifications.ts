@@ -8,6 +8,8 @@ export function meetCareer(life: Life, career: Career, credential = true) {
     (!career.track || !credential || life.flags.includes('qualified:'+career.id) || (career.id==='musician' && life.flags.includes('performance')) ||
       (career.id==='astronomer' && life.flags.includes('astronomy'))) &&
     (!career.skill || life.skills[career.skill]>=(career.level ?? 0)) &&
-    (!career.stat || life.stats[career.stat]>=(career.statLevel ?? 0)))
+    (!career.stat || life.stats[career.stat]>=(career.statLevel ?? 0)) &&
+    (career.minMorality===undefined || life.morality>=career.minMorality) &&
+    (career.maxMorality===undefined || life.morality<=career.maxMorality))
 }
 

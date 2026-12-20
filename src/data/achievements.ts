@@ -1,5 +1,7 @@
 import { careers } from './careers'
-import { traitById } from './traits'
+import { balance } from '../game/config'
+import { schoolInvitations } from './events/schoolInvitations'
+import { moralityTraits, startingMorality, traitById, traits } from './traits'
 import type { Life, Profile, Rarity } from '../game/types'
 
 type Rule = (life: Life, profile: Profile) => boolean
@@ -7,6 +9,12 @@ type Row = [string, string, string, Rule]
 const all = (life: Life, rarity: Rarity) => life.innate.every(id=>traitById(id)?.rarity===rarity)
 const times = (id: string, count: number): Rule => life => (life.counts[id] ?? 0)>=count
 const flag = (id: string): Rule => life=>life.flags.includes(id)
+const selectedMoralityTraits = (life: Life) => moralityTraits.filter(trait=>life.innate.includes(trait.id))
+const careerAwards = [
+  {career:'hacker',id:'hacker-ending',title:'불 꺼진 작업실',description:'해커 엔딩에 도달하세요.'},
+  {career:'white-hat',id:'white-hat-ending',title:'먼저 보낸 제보',description:'화이트해커 엔딩에 도달하세요.'},
+  {career:'scammer',id:'scammer-ending',title:'잃어버린 신뢰',description:'사기꾼 엔딩에 도달하세요.'},
+]
 const rows: Row[] = [
   ['common','평범함의 가능성','일반 특성 세 개를 고르세요.',life=>all(life,'common')],
   ['rare','특별한 재능','희귀 특성 세 개를 고르세요.',life=>all(life,'rare')],
@@ -19,7 +27,7 @@ const rows: Row[] = [
   ['different','다양한 미래','서로 다른 직업 엔딩 열 개를 발견하세요.',(life,profile)=>new Set([...profile.runs.map(run=>run.career),life.career].filter(Boolean)).size>=10],
   ['old','오래된 인연','어린 시절 친구와 성인이 되어 재회하세요.',flag('reunion')],
   ['rebel','운명의 반역자','미래의 편지가 가리킨 길을 자기 방식으로 마무리하세요.',flag('fate-rebel')],
-  ['potential','수많은 가능성','선천적 특성 30개를 모두 경험하세요.',(_,profile)=>profile.experienced.length>=30],
+  ['potential','수많은 가능성','선천적 특성 '+traits.length+'개를 모두 경험하세요.',(_,profile)=>traits.every(trait=>profile.experienced.includes(trait.id))],
   ['birth','첫 숨','출생 사건을 마치세요.',life=>Boolean(life.seen.birth)],
   ['books','책장 너머','독서를 다섯 번 하세요.',times('read',5)],
   ['pace','내 호흡 찾기','운동을 열 번 하세요.',times('exercise',10)],
@@ -44,5 +52,29 @@ const rows: Row[] = [
   ['memory','살아온 장면들','서로 다른 사건 서른 개를 겪으세요.',life=>Object.keys(life.seen).length>=30],
   ['family','우리 집 식탁','가족과 시간 보내기를 여덟 번 하세요.',times('family',8)],
   ['night','종소리가 돌아온 날','같은 오후의 반복을 끝내세요.',flag('loop-broken')],
+  ['trustworthy','돌려준 마음','도덕성 80점에 도달하세요.',life=>life.morality>=80],
+  ['shadow-ending','어두운 갈림길','도덕성이 낮을 때 열리는 직업 엔딩에 도달하세요.',
+    life=>careers.some(career=>career.id===life.career && career.maxMorality!==undefined)],
+  ['master-thief-ending','돌이킬 수 없는 선택','대도 엔딩에 도달하세요.',life=>life.career==='master-thief'],
+  ['public-service','첫 봉급의 책임','군인 또는 행정 공무원 엔딩에 도달하세요.',life=>life.career==='soldier' || life.career==='civil'],
+  ['first-purchase','내 돈으로','가게에서 첫 지출을 하세요.',times('spending',1)],
+  ['first-relationship','마음을 나누는 사이','누군가와 연애를 시작하세요.',life=>Boolean(life.partner)],
+  ['date-memory','함께 보낸 오후','데이트를 하세요.',life=>Boolean(life.seen.date)],
+  ['midnight-memory','내일에서 온 편지','자정의 도서관에서 이어지는 편지를 읽으세요.',flag('borrowed-kindness')],
+  ['morality-trait','다른 출발점','시작 도덕성을 바꾸는 선천적 특성을 고르세요.',life=>selectedMoralityTraits(life).length>0],
+  ['changed-direction','다시 고른 방향','도덕성 50점 미만으로 시작한 회차에서 70점에 도달하세요.',
+    life=>life.morality>=70 && startingMorality(selectedMoralityTraits(life))<balance.moralityStart],
+  ['school-invitation','받은 초대장','초등 활동으로 열린 중학교 초대 사건을 하나 마치세요.',life=>schoolInvitations.some(event=>Boolean(life.seen[event.id]))],
+  ['dark-pay','수상한 첫 급여','어둠의 아르바이트를 처음 마치세요.',times('dark-work',1)],
+  ...careerAwards.map(({career,id,title,description}): Row=>[id,title,description,life=>life.career===career]),
 ]
 export const achievements = rows.map(([id,title,description,check])=>({id,title,description,check}))
+
+export function awardArchivedCareers(profile: Profile) {
+  for (const run of [...profile.runs].reverse()) {
+    const award = careerAwards.find(achievement=>achievement.career===run.career)
+    if (!award || profile.achievements[award.id]) continue
+    profile.achievements[award.id] = run.date
+    if (!run.achievements.includes(award.id)) run.achievements.push(award.id)
+  }
+}

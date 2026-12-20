@@ -7,6 +7,7 @@ export const sceneArt: Record<Art,string> = {
 export const eventArt: Partial<Record<string,{ path:string; character?: boolean }>> = {
   highOut:{path:'events/last-bell.jpg'}, 'future-letter':{path:'events/future-letter.jpg'}, csat:{path:'events/csat.jpg'},
   'talent-show':{path:'events/talent-show.jpg'}, 'reading-room':{path:'events/reading-room.jpg'}, 'game-demo':{path:'events/game-demo.jpg'},
+  'midnight-library':{path:'events/midnight-library.webp'}, 'borrowed-tomorrow':{path:'events/midnight-library.webp'},
   birth:{path:'backgrounds/home.jpg',character:true},
 }
 export const portraitArt = (gender: Gender, stage: Stage) => 'characters/'+gender+'-'+(['college','graduate'].includes(stage)?'adult':stage)+'.png'

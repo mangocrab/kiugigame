@@ -1,3 +1,4 @@
+import { balance } from '../game/config'
 import type { Acquired, Field, Rarity, Skill, Stat, Trait } from '../game/types'
 
 type InnateRow = [string, string, string, Stat, number, string?, number?, Field?, number?, number?, Record<string, number>?]
@@ -39,10 +40,33 @@ const catalog: Record<Rarity, InnateRow[]> = {
     ['frontier','미지의 개척자','답보다 좋은 질문에 먼저 관심이 가요.','intelligence',8,'research',.32,'science',.028],
   ],
 }
-export const traits: Trait[] = (Object.keys(catalog) as Rarity[]).flatMap(rarity => catalog[rarity].map(
-  ([id,title,description,stat,value,activity,rate,field,special,bond,secondary]) =>
-  ({ id,title,description,rarity,initial:{ [stat]:value },activityRates:{ ...secondary, ...(activity && rate ? { [activity]:rate } : {}) },field,special,bond })
-))
+export const moralityTraits: Trait[] = [
+  {id:'keeps-promises',title:'작은 약속',rarity:'common',description:'사소한 약속도 기억했다가 꼭 지키려 해요.',
+    initialMorality:4,initial:{diligence:2},activityRates:{}},
+  {id:'looks-away',title:'모른 척하기',rarity:'common',description:'불편한 일이 생기면 먼저 자기 마음부터 챙겨요.',
+    initialMorality:-4,initial:{resilience:2},activityRates:{}},
+  {id:'fair-play',title:'공정한 승부',rarity:'rare',description:'이기는 것만큼 함께 정한 규칙을 중요하게 생각해요.',
+    initialMorality:8,initial:{fitness:4},activityRates:{exercise:.12}},
+  {id:'self-interest',title:'손익 계산',rarity:'rare',description:'도와 달라는 말에도 내게 어떤 이익이 있는지부터 따져요.',
+    initialMorality:-8,initial:{intelligence:4},activityRates:{work:.12}},
+  {id:'steadfast-principles',title:'흔들리지 않는 원칙',rarity:'legendary',description:'아무도 지켜보지 않는 순간에도 옳다고 믿는 일을 선택해요.',
+    initialMorality:12,initial:{diligence:6},activityRates:{volunteer:.18}},
+  {id:'shortcut-instinct',title:'지름길의 유혹',rarity:'legendary',description:'성과를 빨리 내는 일에 몰두하다가 다른 사람이 치를 대가를 놓치기 쉬워요.',
+    initialMorality:-12,initial:{creativity:6},activityRates:{project:.18}},
+]
+
+export const traits: Trait[] = [
+  ...(Object.keys(catalog) as Rarity[]).flatMap(rarity => catalog[rarity].map(
+    ([id,title,description,stat,value,activity,rate,field,special,bond,secondary]) =>
+    ({ id,title,description,rarity,initial:{ [stat]:value },activityRates:{ ...secondary, ...(activity && rate ? { [activity]:rate } : {}) },field,special,bond })
+  )),
+  ...moralityTraits,
+]
+
+export function startingMorality(selected: readonly Trait[]) {
+  const points = selected.reduce((total,trait)=>total+(trait.initialMorality ?? 0),balance.moralityStart)
+  return Math.min(balance.moralityMax,Math.max(0,points))
+}
 
 type EarnedRow = [string,string,string,string,number,Skill,Field?]
 const earned: EarnedRow[] = [
@@ -65,8 +89,8 @@ const earned: EarnedRow[] = [
   ['caregiver','돌봄의 손','필요할 때 손을 내미는 습관이 생겼어요.','family',8,'care','health'],
   ['kindness','이웃의 얼굴','낯선 이의 어려움을 돌아보는 습관이 있어요.','volunteer',6,'care','health'],
   ['researcher','연구자 기질','관찰과 해석을 구분해서 기록해요.','research',4,'research','science'],
-  ['observer','뛰어난 관찰력','빠뜨린 변수부터 다시 점검해요.','research',9,'science','science'],
-  ['expert','전공의 언어','전공 원리를 일상에 설명할 수 있어요.','major',6,'research'],
+  ['observer','뛰어난 관찰력','빠뜨린 변수부터 다시 점검해요.','research',6,'science','science'],
+  ['expert','전공의 언어','전공 원리를 일상에 설명할 수 있어요.','major',4,'research'],
   ['rested','회복의 기술','지치기 전에 일정에 여백을 남겨요.','rest',9,'care'],
 ]
 export const acquiredTraits: Acquired[] = earned.map(([id,title,description,activity,count,skill,field]) => ({ id,title,description,activity,count,skill,rate:.09,field }))

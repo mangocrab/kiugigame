@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Header } from '../components/ui'
-import { acknowledge, advance, choose, currentEvent, drawTraits, startLife } from '../game/engine'
+import { acknowledge, advance, choose, currentEvent, drawTraits, openSideEvent, startLife } from '../game/engine'
 import { stages } from '../game/config'
 import { chooseCareer, trackProgress } from '../game/journal'
 import type { Gender, Life, Save, Trait } from '../game/types'
@@ -119,7 +119,8 @@ function LifeGameSession({userId,storage,assetBase = import.meta.env.BASE_URL+'a
       {screen==='history'&&(selectedRun?<RunStory base={assetBase} run={selectedRun} back={()=>setDetail(null)}/>:<HistoryList runs={save.profile.runs} select={setDetail}/>)}
       {screen==='settings'&&<SettingsScreen settings={save.settings} change={settings=>commit(previous=>({...previous,settings}))}/>}
       {screen==='play'&&life&&(run?<RunStory base={assetBase} run={run} newGame={begin} returnHome={()=>navigate('home')}/>:
-        <Dashboard base={assetBase} life={life} selected={activity} toggle={toggleActivity} panel={panel} setPanel={setPanel} advance={()=>{
+        <Dashboard base={assetBase} life={life} selected={activity} toggle={toggleActivity} panel={panel} setPanel={setPanel}
+          openSide={id=>updateLife(old=>openSideEvent(old,id))} advance={()=>{
           updateLife(old=>advance(old,activity))
           setActivity([])
         }}>

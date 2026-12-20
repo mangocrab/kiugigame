@@ -2,6 +2,7 @@ import { achievements } from '../data/achievements'
 import { npcs } from '../data/activities'
 import { careerById } from '../data/careers'
 import { traitById } from '../data/traits'
+import { romanceWith } from '../data/events/sideEvents'
 import { majors, stages } from './config'
 import { careerOptions, endingAge } from './engine'
 import type { Life, Profile, Run, Save } from './types'
@@ -46,6 +47,7 @@ export function writeStory(life: Life, careerId: string) {
   }
   const bond = importantBonds(life.relationships)[0]
   if (bond) story.push(bond.npc.name+' 님과 쌓아 온 기억에는 ‘'+bond.bond.interactions.at(-1)+'’도 남아 있습니다.')
+  if (life.partner) story.push(romanceWith(life.partner)+' 함께 시간을 보내며 연애를 이어갔습니다.')
   const education = educationNames[life.education ?? 'high']
   story.push((life.major ? majors[life.major].title+'을 전공했고, ' : '')+education+' 후 '+endingAge(life,careerId)+'세에 '+(career?.title ?? '')+'의 길을 골랐습니다. '+(career?.description ?? ''))
   return story
@@ -53,12 +55,12 @@ export function writeStory(life: Life, careerId: string) {
 
 export function chooseCareer(save: Save, id: string, date = new Date().toISOString()): Save {
   const life = save.life
-  if (!life?.final || life.career || life.queue.length || life.outcome || !careerOptions(life).some(career=>career.id===id)) return save
+  if (!life?.final || life.career || life.queue.length || life.summary || life.outcome || !careerOptions(life).some(career=>career.id===id)) return save
   const next = trackProgress(save,{ ...life,career:id },date)
   const finished = next.life!
   const run: Run = {
     id:life.id,number:life.number,gender:life.gender,age:endingAge(life,id),career:id,date,
-    education:life.education ?? 'high',major:life.major,stats:life.stats,innate:life.innate,acquired:life.acquired,
+    education:life.education ?? 'high',major:life.major,stats:life.stats,morality:life.morality,partner:life.partner,innate:life.innate,acquired:life.acquired,
     relationships:life.relationships,log:life.log,story:writeStory(life,id),achievements:finished.newAchievements,
   }
   return { ...next,profile:{...next.profile,runs:[run,...next.profile.runs.filter(item=>item.id!==run.id)]} }

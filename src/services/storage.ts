@@ -1,7 +1,9 @@
 import { npcs } from '../data/activities'
+import { awardArchivedCareers } from '../data/achievements'
 import { careerById } from '../data/careers'
+import { romanceIds } from '../data/events/sideEvents'
 import { acquiredById, traitById } from '../data/traits'
-import { calendar, fieldNames, skillNames, stages, statNames, vitalNames } from '../game/config'
+import { balance, calendar, fieldNames, skillNames, stages, statNames, vitalNames } from '../game/config'
 import { currentEvent } from '../game/engine'
 import type { Life, Save } from '../game/types'
 
@@ -20,6 +22,7 @@ function object(input: unknown): input is Record<string,unknown> {
 const listOfText = (input: unknown) => Array.isArray(input) && input.every(value=>typeof value==='string')
 const numbers = (input: unknown, keys: string[]) => object(input) && keys.every(key=>typeof input[key]==='number' && Number.isFinite(input[key]))
 const numeric = (input: unknown) => typeof input==='number' && Number.isFinite(input)
+const validMorality = (input: unknown) => typeof input==='number' && Number.isInteger(input) && input>=0 && input<=balance.moralityMax
 const texts = (input: unknown, keys: string[]) => object(input) && keys.every(key=>typeof input[key]==='string')
 const validBonds = (input: unknown) => object(input) && npcs.every(npc=> {
   const bond = input[npc.id]
@@ -30,17 +33,19 @@ const validOutcome = (input: unknown) => input===undefined || (texts(input,['tit
 const validEducation = (input: unknown) => input==='high' || input==='college' || input==='graduate'
 const optionalField = (value: unknown) => value===undefined || (typeof value==='string' && Object.hasOwn(fieldNames,value))
 const validGender = (value: unknown) => value==='male' || value==='female'
+const validPartner = (value: unknown) => value===undefined || romanceIds.some(id=>id===value)
+const retiredSchoolEvents = new Set(['year','term','middleExam','finalExam','grades','vacation','admission'])
 const validTraits = (input: unknown, lookup: (id:string)=>unknown) => Array.isArray(input) && input.every(id=>typeof id==='string' && lookup(id))
 function validRun(run: unknown) {
   return object(run) && texts(run,['id','career','date']) && numbers(run,['number','age']) &&
-    validEducation(run.education) && validGender(run.gender) && optionalField(run.major) && Boolean(careerById(String(run.career))) &&
-    numbers(run.stats,Object.keys(statNames)) && validBonds(run.relationships) && validLog(run.log) &&
+    validEducation(run.education) && validGender(run.gender) && optionalField(run.major) && validPartner(run.partner) && Boolean(careerById(String(run.career))) &&
+    numbers(run.stats,Object.keys(statNames)) && (run.morality===undefined || validMorality(run.morality)) && validBonds(run.relationships) && validLog(run.log) &&
     ['story','achievements'].every(key=>listOfText(run[key])) && validTraits(run.innate,traitById) && validTraits(run.acquired,acquiredById)
 }
 function validLife(input: unknown): input is Life {
   if (!object(input) || !texts(input,['id','stage','born']) || !validGender(input.gender) ||
     !Object.hasOwn(stages,String(input.stage)) || !numbers(input,['number','tick','total','seed','gpa','credits','research','terms']) ||
-    !(input.education===null || validEducation(input.education)) || typeof input.final!=='boolean' ||
+    !(input.education===null || validEducation(input.education)) || typeof input.final!=='boolean' || !validMorality(input.morality) || !validPartner(input.partner) ||
     !['major','aspiration','researchField'].every(key=>optionalField(input[key])) ||
     !['exam','admission','graduateAdmission'].every(key=>input[key]===undefined || numeric(input[key])) ||
     (input.pendingStage!==undefined && !Object.hasOwn(stages,String(input.pendingStage))) ||
@@ -63,13 +68,20 @@ function validLife(input: unknown): input is Life {
 function parse(raw: string): Save {
   const input: unknown = JSON.parse(raw)
   if (!object(input) || input.version!==1 || !object(input.profile) || !object(input.settings)) throw new Error('저장 버전 또는 형식 오류')
+  if (object(input.life) && input.life.morality===undefined) input.life.morality = balance.moralityStart
   const { profile,settings,life } = input
   if (!Number.isSafeInteger(profile.next) || Number(profile.next)<1 || !Array.isArray(profile.runs) || !profile.runs.every(validRun) ||
     !object(profile.achievements) || !Object.values(profile.achievements).every(value=>typeof value==='string') ||
     !listOfText(profile.experienced) || typeof settings.motion!=='boolean' || !['normal','large'].includes(String(settings.text)) ||
     !(life===null || validLife(life))) throw new Error('저장 데이터 손상')
-  if (validLife(life) && life.career && !profile.runs.some(run=>run.id===life.id && run.career===life.career)) throw new Error('완료 기록 누락')
-  return input as unknown as Save
+  if (life!==null) {
+    if (life.career && !profile.runs.some(run=>run.id===life.id && run.career===life.career)) throw new Error('완료 기록 누락')
+    life.queue = life.queue.filter(item=>!retiredSchoolEvents.has(item.id))
+    if (!life.partner && life.flags.includes('first-love') && !life.seen['relationship-end']) life.partner = 'hayun'
+  }
+  const save = input as unknown as Save
+  awardArchivedCareers(save.profile)
+  return save
 }
 
 export function localGameStorage(userId = 'guest', getStore: () => Pick<Storage,'getItem'|'setItem'> = ()=>window.localStorage): GameStorage {
